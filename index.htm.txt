@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Hydration">
+    <title>Hydration Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container { max-width: 600px; margin: 0 auto; background: white; min-height: 100vh; }
+        header { background: linear-gradient(135deg, #1a73e8 0%, #4285f4 100%); color: white; padding: 20px; text-align: center; }
+        h1 { font-size: 24px; margin-bottom: 15px; }
+        .progress-section { margin-top: 15px; }
+        .progress-bar { background: rgba(255, 255, 255, 0.3); height: 30px; border-radius: 15px; overflow: hidden; margin-bottom: 10px; }
+        .progress-fill { background: linear-gradient(90deg, #4caf50 0%, #8bc34a 100%); height: 100%; width: 0%; transition: width 0.3s; }
+        .progress-text { font-size: 16px; font-weight: 600; }
+        main { padding: 20px; }
+        .schedule-item { background: #f8f9fa; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; border: 2px solid transparent; }
+        .schedule-item.completed { background: #e8f5e9; border-color: #4caf50; }
+        .schedule-item-left { display: flex; align-items: center; gap: 12px; flex: 1; }
+        .checkbox { width: 28px; height: 28px; border: 2px solid #1a73e8; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .checkbox.checked { background: #4caf50; border-color: #4caf50; }
+        .checkbox.checked::after { content: '✓'; color: white; font-size: 18px; font-weight: bold; }
+        .schedule-info { flex: 1; }
+        .schedule-time { font-size: 14px; color: #666; margin-bottom: 4px; }
+        .schedule-description { font-size: 16px; font-weight: 600; color: #333; }
+        .schedule-amount { font-size: 18px; font-weight: bold; color: #1a73e8; }
+        .bonus-section { background: #f0f4ff; border-radius: 12px; padding: 20px; margin-top: 20px; }
+        .bonus-section h2 { font-size: 18px; margin-bottom: 15px; }
+        .bonus-input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        #bonusAmount { flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; }
+        .btn-primary { background: #1a73e8; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .btn-primary:active { background: #1557b0; }
+        #bonusList { display: flex; flex-direction: column; gap: 8px; }
+        .bonus-item { background: white; border-radius: 8px; padding: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .bonus-item-left { display: flex; align-items: center; gap: 12px; }
+        .bonus-delete { background: #f44336; color: white; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 18px; }
+        footer { padding: 20px; text-align: center; border-top: 1px solid #eee; }
+        .btn-reset { background: #f44336; color: white; border: none; padding: 14px 32px; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-bottom: 10px; }
+        .last-reset { font-size: 12px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>💧 Daily Hydration Tracker</h1>
+            <div class="progress-section">
+                <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+                <p class="progress-text"><span id="currentTotal">0</span>ml / <span id="targetTotal">3900</span>ml (<span id="percentage">0</span>%)</p>
+            </div>
+        </header>
+        <main>
+            <div class="schedule-list" id="scheduleList"></div>
+            <div class="bonus-section">
+                <h2>➕ Add Bonus Hydration</h2>
+                <div class="bonus-input-group">
+                    <input type="number" id="bonusAmount" placeholder="Amount (ml)" min="0" step="50">
+                    <button id="addBonusBtn" class="btn-primary">Add</button>
+                </div>
+                <div id="bonusList"></div>
+            </div>
+        </main>
+        <footer>
+            <button id="resetBtn" class="btn-reset">Reset Day</button>
+            <p class="last-reset">Last reset: <span id="lastResetTime">Never</span></p>
+        </footer>
+    </div>
+    <script>
+        const HYDRATION_SCHEDULE = [
+            { time: '05:30', description: 'Wake + Hydration', amount: 700 },
+            { time: '05:40', description: 'Optimized Drink', amount: 550 },
+            { time: 'Mid-Morning', description: 'Water Reminder', amount: 300 },
+            { time: '11:30-12:00', description: 'Hydration', amount: 300 },
+            { time: '~18:00', description: 'Pre-Workout Water', amount: 250 },
+            { time: 'During Workout', description: 'Workout Hydration', amount: 600 },
+            { time: 'Post-Workout', description: 'Hydration', amount: 300 },
+            { time: 'Evening', description: 'Evening Hydration', amount: 200 },
+            { time: '22:00', description: 'Light Water (cap)', amount: 200 }
+        ];
+        const DAILY_TARGET = 3900;
+        class HydrationTracker {
+            constructor() {
+                this.loadData();
+                this.initializeUI();
+                this.attachEventListeners();
+                this.checkAutoReset();
+                this.updateUI();
+            }
+            loadData() {
+                const saved = localStorage.getItem('hydrationData');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    this.completed = new Set(data.completed || []);
+                    this.bonusItems = data.bonusItems || [];
+                    this.lastReset = data.lastReset || null;
+                } else {
+                    this.completed = new Set();
+                    this.bonusItems = [];
+                    this.lastReset = null;
+                }
+            }
+            saveData() {
+                localStorage.setItem('hydrationData', JSON.stringify({
+                    completed: Array.from(this.completed),
+                    bonusItems: this.bonusItems,
+                    lastReset: this.lastReset
+                }));
+            }
+            checkAutoReset() {
+                if (!this.lastReset) return;
+                const lastResetDate = new Date(this.lastReset).toDateString();
+                const today = new Date().toDateString();
+                if (lastResetDate !== today) this.resetDay();
+            }
+            initializeUI() {
+                this.scheduleListEl = document.getElementById('scheduleList');
+                this.bonusListEl = document.getElementById('bonusList');
+                this.progressFillEl = document.getElementById('progressFill');
+                this.currentTotalEl = document.getElementById('currentTotal');
+                this.targetTotalEl = document.getElementById('targetTotal');
+                this.percentageEl = document.getElementById('percentage');
+                this.lastResetTimeEl = document.getElementById('lastResetTime');
+                this.bonusAmountEl = document.getElementById('bonusAmount');
+                this.renderSchedule();
+                this.renderBonusItems();
+                this.updateLastResetDisplay();
+            }
+            renderSchedule() {
+                this.scheduleListEl.innerHTML = '';
+                HYDRATION_SCHEDULE.forEach((item, index) => {
+                    const isCompleted = this.completed.has(index);
+                    const itemEl = document.createElement('div');
+                    itemEl.className = `schedule-item ${isCompleted ? 'completed' : ''}`;
+                    itemEl.innerHTML = `
+                        <div class="schedule-item-left">
+                            <div class="checkbox ${isCompleted ? 'checked' : ''}" data-index="${index}"></div>
+                            <div class="schedule-info">
+                                <div class="schedule-time">${item.time}</div>
+                                <div class="schedule-description">${item.description}</div>
+                            </div>
+                        </div>
+                        <div class="schedule-amount">${item.amount}ml</div>
+                    `;
+                    this.scheduleListEl.appendChild(itemEl);
+                });
+            }
+            renderBonusItems() {
+                this.bonusListEl.innerHTML = '';
+                this.bonusItems.forEach((bonus, index) => {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'bonus-item';
+                    itemEl.innerHTML = `
+                        <div class="bonus-item-left">
+                            <div class="checkbox checked"></div>
+                            <span><strong>Bonus:</strong> ${bonus.amount}ml</span>
+                        </div>
+                        <button class="bonus-delete" data-index="${index}">×</button>
+                    `;
+                    this.bonusListEl.appendChild(itemEl);
+                });
+            }
+            attachEventListeners() {
+                this.scheduleListEl.addEventListener('click', (e) => {
+                    const checkbox = e.target.closest('.checkbox');
+                    if (checkbox) this.toggleItem(parseInt(checkbox.dataset.index));
+                });
+                document.getElementById('addBonusBtn').addEventListener('click', () => this.addBonus());
+                this.bonusAmountEl.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.addBonus();
+                });
+                this.bonusListEl.addEventListener('click', (e) => {
+                    const deleteBtn = e.target.closest('.bonus-delete');
+                    if (deleteBtn) this.deleteBonus(parseInt(deleteBtn.dataset.index));
+                });
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    if (confirm('Reset all hydration tracking for today?')) this.resetDay();
+                });
+            }
+            toggleItem(index) {
+                this.completed.has(index) ? this.completed.delete(index) : this.completed.add(index);
+                this.saveData();
+                this.renderSchedule();
+                this.updateUI();
+            }
+            addBonus() {
+                const amount = parseInt(this.bonusAmountEl.value);
+                if (!amount || amount <= 0) {
+                    alert('Please enter a valid amount');
+                    return;
+                }
+                this.bonusItems.push({ amount: amount, timestamp: new Date().toISOString() });
+                this.bonusAmountEl.value = '';
+                this.saveData();
+                this.renderBonusItems();
+                this.updateUI();
+            }
+            deleteBonus(index) {
+                this.bonusItems.splice(index, 1);
+                this.saveData();
+                this.renderBonusItems();
+                this.updateUI();
+            }
+            calculateTotal() {
+                let total = 0;
+                this.completed.forEach(index => total += HYDRATION_SCHEDULE[index].amount);
+                this.bonusItems.forEach(bonus => total += bonus.amount);
+                return total;
+            }
+            updateUI() {
+                const currentTotal = this.calculateTotal();
+                const percentage = Math.min(Math.round((currentTotal / DAILY_TARGET) * 100), 100);
+                this.currentTotalEl.textContent = currentTotal;
+                this.targetTotalEl.textContent = DAILY_TARGET;
+                this.percentageEl.textContent = percentage;
+                this.progressFillEl.style.width = `${percentage}%`;
+            }
+            resetDay() {
+                this.completed.clear();
+                this.bonusItems = [];
+                this.lastReset = new Date().toISOString();
+                this.saveData();
+                this.renderSchedule();
+                this.renderBonusItems();
+                this.updateUI();
+                this.updateLastResetDisplay();
+            }
+            updateLastResetDisplay() {
+                if (this.lastReset) {
+                    const date = new Date(this.lastReset);
+                    const today = new Date();
+                    if (date.toDateString() === today.toDateString()) {
+                        this.lastResetTimeEl.textContent = 'Today at ' + date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+                    } else {
+                        this.lastResetTimeEl.textContent = date.toLocaleDateString('en-GB') + ' at ' + date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+                    }
+                } else {
+                    this.lastResetTimeEl.textContent = 'Never';
+                }
+            }
+        }
+        document.addEventListener('DOMContentLoaded', () => new HydrationTracker());
+    </script>
+</body>
+</html>
